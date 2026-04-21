@@ -1,0 +1,84 @@
+version: 0.2
+
+env:
+  variables:
+    AWS_DEFAULT_REGION: "ap-south-1"
+    IMAGE_REPO_NAME: "practice"
+
+phases:
+  install:
+    commands:
+      - echo "Installing dependencies..."
+      - apt-get update -y
+      - apt-get install -y unzip curl git
+
+      - echo "Installing Terraform..."
+      - curl -LO https://releases.hashicorp.com/terraform/1.6.6/terraform_1.6.6_linux_amd64.zip
+      - unzip terraform_1.6.6_linux_amd64.zip
+      - mv terraform /usr/local/bin/
+      - terraform -version
+
+  pre_build:
+    commands:
+      - echo "Logging into Amazon ECR..."
+
+      - ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+      - ECR_URI=$ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com
+
+      - IMAGE_TAG=$(date +%s)
+      - FULL_IMAGE_URI=$ECR_URI/$IMAGE_REPO_NAME:$IMAGE_TAG
+
+      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_URI
+
+  build:
+    commands:
+      - echo "Downloading ZIP from S3..."
+
+      - echo "S3_PATH=$S3_PATH"
+
+      - |
+        if [ -z "$S3_PATH" ]; then
+          echo "ERROR: S3_PATH is empty ❌"
+          exit 1
+        fi
+
+      - aws s3 cp "$S3_PATH" app.zip
+
+      - |
+        if [ ! -f app.zip ]; then
+          echo "ERROR: app.zip not downloaded ❌"
+          exit 1
+        fi
+
+      - echo "Unzipping..."
+      - unzip app.zip -d workspace
+      - cd workspace
+
+      - |
+        if [ ! -f Dockerfile ]; then
+          echo "Dockerfile not found! ❌"
+          ls -la
+          exit 1
+        fi
+
+      - echo "Building Docker image..."
+      - docker build -t $FULL_IMAGE_URI .
+
+  post_build:
+    commands:
+      - echo "Pushing image..."
+      - docker push $FULL_IMAGE_URI
+
+      - echo "Updating SSM parameter..."
+      - aws ssm put-parameter --name "/devops/latest-image" --value "$FULL_IMAGE_URI" --type "String" --overwrite
+
+      - echo "Running Terraform..."
+
+      - cd /root
+      - git clone https://github.com/selvamonish12/terraform-infra.git
+      - cd terraform-infra/runtime
+
+      - terraform init
+      - terraform apply -auto-approve -var="deployment_id=$DEPLOYMENT_ID"
+
+      - echo "Deployment completed 🚀"

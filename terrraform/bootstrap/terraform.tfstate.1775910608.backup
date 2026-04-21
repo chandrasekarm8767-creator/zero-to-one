@@ -1,0 +1,255 @@
+{
+  "version": 4,
+  "terraform_version": "1.14.4",
+  "serial": 26,
+  "lineage": "1fb256bb-dec8-ec58-c07a-b314eaaaf971",
+  "outputs": {},
+  "resources": [
+    {
+      "mode": "managed",
+      "type": "aws_codebuild_project",
+      "name": "app_build",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "arn": "arn:aws:codebuild:ap-south-1:767828737741:project/devops-build-project",
+            "artifacts": [
+              {
+                "artifact_identifier": "",
+                "bucket_owner_access": "",
+                "encryption_disabled": false,
+                "location": "",
+                "name": "",
+                "namespace_type": "",
+                "override_artifact_name": false,
+                "packaging": "",
+                "path": "",
+                "type": "NO_ARTIFACTS"
+              }
+            ],
+            "auto_retry_limit": 0,
+            "badge_enabled": false,
+            "badge_url": "",
+            "build_batch_config": [],
+            "build_timeout": 60,
+            "cache": [
+              {
+                "cache_namespace": "",
+                "location": "",
+                "modes": [],
+                "type": "NO_CACHE"
+              }
+            ],
+            "concurrent_build_limit": 0,
+            "description": "",
+            "encryption_key": "arn:aws:kms:ap-south-1:767828737741:alias/aws/s3",
+            "environment": [
+              {
+                "certificate": "",
+                "compute_type": "BUILD_GENERAL1_SMALL",
+                "docker_server": [],
+                "environment_variable": [],
+                "fleet": [],
+                "image": "aws/codebuild/standard:7.0",
+                "image_pull_credentials_type": "CODEBUILD",
+                "privileged_mode": true,
+                "registry_credential": [],
+                "type": "LINUX_CONTAINER"
+              }
+            ],
+            "file_system_locations": [],
+            "id": "arn:aws:codebuild:ap-south-1:767828737741:project/devops-build-project",
+            "logs_config": [
+              {
+                "cloudwatch_logs": [
+                  {
+                    "group_name": "",
+                    "status": "ENABLED",
+                    "stream_name": ""
+                  }
+                ],
+                "s3_logs": [
+                  {
+                    "bucket_owner_access": "",
+                    "encryption_disabled": false,
+                    "location": "",
+                    "status": "DISABLED"
+                  }
+                ]
+              }
+            ],
+            "name": "devops-build-project",
+            "project_visibility": "PRIVATE",
+            "public_project_alias": "",
+            "queued_timeout": 480,
+            "region": "ap-south-1",
+            "resource_access_role": "",
+            "secondary_artifacts": [],
+            "secondary_source_version": [],
+            "secondary_sources": [],
+            "service_role": "arn:aws:iam::767828737741:role/codebuild-devops-role",
+            "source": [
+              {
+                "auth": [],
+                "build_status_config": [],
+                "buildspec": "version: 0.2\n\nenv:\n  variables:\n    AWS_DEFAULT_REGION: \"ap-south-1\"\n    IMAGE_REPO_NAME: \"practice\"\n\nphases:\n  install:\n    commands:\n      - echo \"Installing dependencies...\"\n      - apt-get update -y\n      - apt-get install -y unzip curl git\n\n      - echo \"Installing Terraform...\"\n      - curl -LO https://releases.hashicorp.com/terraform/1.6.6/terraform_1.6.6_linux_amd64.zip\n      - unzip terraform_1.6.6_linux_amd64.zip\n      - mv terraform /usr/local/bin/\n      - terraform -version\n\n  pre_build:\n    commands:\n      - echo \"Logging into Amazon ECR...\"\n\n      - ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)\n      - ECR_URI=$ACCOUNT_ID.dkr.ecr.$AWS_DEFAULT_REGION.amazonaws.com\n\n      - IMAGE_TAG=$(date +%s)\n      - FULL_IMAGE_URI=$ECR_URI/$IMAGE_REPO_NAME:$IMAGE_TAG\n\n      - aws ecr get-login-password --region $AWS_DEFAULT_REGION | docker login --username AWS --password-stdin $ECR_URI\n\n  build:\n    commands:\n      - echo \"Downloading ZIP from S3...\"\n\n      - echo \"S3_PATH=$S3_PATH\"\n\n      - |\n        if [ -z \"$S3_PATH\" ]; then\n          echo \"ERROR: S3_PATH is empty ❌\"\n          exit 1\n        fi\n\n      - aws s3 cp \"$S3_PATH\" app.zip\n\n      - |\n        if [ ! -f app.zip ]; then\n          echo \"ERROR: app.zip not downloaded ❌\"\n          exit 1\n        fi\n\n      - echo \"Unzipping...\"\n      - unzip app.zip -d workspace\n      - cd workspace\n\n      - |\n        if [ ! -f Dockerfile ]; then\n          echo \"Dockerfile not found! ❌\"\n          ls -la\n          exit 1\n        fi\n\n      - echo \"Building Docker image...\"\n      - docker build -t $FULL_IMAGE_URI .\n\n  post_build:\n    commands:\n      - echo \"Pushing image...\"\n      - docker push $FULL_IMAGE_URI\n\n      - echo \"Updating SSM parameter...\"\n      - aws ssm put-parameter --name \"/devops/latest-image\" --value \"$FULL_IMAGE_URI\" --type \"String\" --overwrite\n\n      - echo \"Running Terraform...\"\n\n      - cd /root\n      - git clone https://github.com/selvamonish12/terraform-infra.git\n      - cd terraform-infra/runtime\n\n      - terraform init\n      - terraform apply -auto-approve -var=\"deployment_id=$DEPLOYMENT_ID\"\n\n      - echo \"Deployment completed 🚀\"",
+                "git_clone_depth": 0,
+                "git_submodules_config": [],
+                "insecure_ssl": false,
+                "location": "",
+                "report_build_status": false,
+                "type": "NO_SOURCE"
+              }
+            ],
+            "source_version": "",
+            "tags": {},
+            "tags_all": {},
+            "vpc_config": []
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "arn": "arn:aws:codebuild:ap-south-1:767828737741:project/devops-build-project"
+          },
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_iam_role.codebuild_role"
+          ]
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_iam_instance_profile",
+      "name": "ec2_profile",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "arn": "arn:aws:iam::767828737741:instance-profile/ec2-devops-instance-profile",
+            "create_date": "2026-04-11T12:00:30Z",
+            "id": "ec2-devops-instance-profile",
+            "name": "ec2-devops-instance-profile",
+            "name_prefix": "",
+            "path": "/",
+            "role": "ec2-devops-role",
+            "tags": {},
+            "tags_all": {},
+            "unique_id": "AIPA3FRRIX3G4QDCZXYME"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "767828737741",
+            "name": "ec2-devops-instance-profile"
+          },
+          "private": "eyJzY2hlbWFfdmVyc2lvbiI6IjAifQ=="
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "codebuild_role",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "arn": "arn:aws:iam::767828737741:role/codebuild-devops-role",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"codebuild.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-04-11T11:52:12Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "codebuild-devops-role",
+            "inline_policy": [],
+            "managed_policy_arns": [
+              "arn:aws:iam::aws:policy/AdministratorAccess"
+            ],
+            "max_session_duration": 3600,
+            "name": "codebuild-devops-role",
+            "name_prefix": "",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": {},
+            "tags_all": {},
+            "unique_id": "AROA3FRRIX3G33VZPNBGH"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "767828737741",
+            "name": "codebuild-devops-role"
+          },
+          "private": "bnVsbA=="
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_iam_role",
+      "name": "ec2_role",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "schema_version": 0,
+          "attributes": {
+            "arn": "arn:aws:iam::767828737741:role/ec2-devops-role",
+            "assume_role_policy": "{\"Statement\":[{\"Action\":\"sts:AssumeRole\",\"Effect\":\"Allow\",\"Principal\":{\"Service\":\"ec2.amazonaws.com\"}}],\"Version\":\"2012-10-17\"}",
+            "create_date": "2026-04-11T12:00:28Z",
+            "description": "",
+            "force_detach_policies": false,
+            "id": "ec2-devops-role",
+            "inline_policy": [],
+            "managed_policy_arns": [
+              "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryReadOnly",
+              "arn:aws:iam::aws:policy/AmazonSSMReadOnlyAccess"
+            ],
+            "max_session_duration": 3600,
+            "name": "ec2-devops-role",
+            "name_prefix": "",
+            "path": "/",
+            "permissions_boundary": "",
+            "tags": {},
+            "tags_all": {},
+            "unique_id": "AROA3FRRIX3GUAKDF7ZGB"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "identity": {
+            "account_id": "767828737741",
+            "name": "ec2-devops-role"
+          },
+          "private": "eyJzY2hlbWFfdmVyc2lvbiI6IjAifQ=="
+        }
+      ]
+    },
+    {
+      "mode": "managed",
+      "type": "aws_iam_role_policy_attachment",
+      "name": "codebuild_admin",
+      "provider": "provider[\"registry.terraform.io/hashicorp/aws\"]",
+      "instances": [
+        {
+          "status": "tainted",
+          "schema_version": 0,
+          "attributes": {
+            "id": "codebuild-devops-role/arn:aws:iam::aws:policy/AdministratorAccess",
+            "policy_arn": "arn:aws:iam::aws:policy/AdministratorAccess",
+            "role": "codebuild-devops-role"
+          },
+          "sensitive_attributes": [],
+          "identity_schema_version": 0,
+          "private": "bnVsbA==",
+          "dependencies": [
+            "aws_iam_role.codebuild_role"
+          ]
+        }
+      ]
+    }
+  ],
+  "check_results": null
+}
